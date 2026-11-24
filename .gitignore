@@ -1,0 +1,7 @@
+.pixi/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+build/
+# Everything under results/ is regenerated (`pixi run reproduce`); figures and tables land in results/paper/.
+results/

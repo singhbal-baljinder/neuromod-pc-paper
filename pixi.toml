@@ -1,0 +1,52 @@
+[workspace]
+name = "neuromod-pc-paper"
+description = "Neuro-modulated predictive coding neural networks for online robot learning under uncertainty: code and data to regenerate the paper's results."
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[dependencies]
+python = "3.12.*"
+pytorch-cpu = ">=2.5"
+numpy = ">=1.26"
+scipy = "*"
+matplotlib = "*"
+pandas = "*"
+tqdm = "*"
+pyyaml = "*"
+pytest = "*"
+# toolchain for the LWPR baseline (C library + Python module, built by `pixi run build-lwpr`)
+cmake = "*"
+make = "*"
+c-compiler = "*"
+cxx-compiler = "*"
+expat = "*"
+
+[pypi-dependencies]
+neuromod-pc = { path = ".", editable = true }
+
+[tasks]
+# Builds third_party/lwpr into the environment once (skipped when `pylwpr` already imports).
+build-lwpr = """
+python -c 'import pylwpr' 2>/dev/null && echo 'pylwpr already built' || (
+cmake -S third_party/lwpr -B build/lwpr -DCMAKE_INSTALL_PREFIX=$CONDA_PREFIX -DCMAKE_PREFIX_PATH=$CONDA_PREFIX \
+  -DPython3_EXECUTABLE=$CONDA_PREFIX/bin/python -DNUM_THREADS=1 -DBUILD_EXAMPLES=OFF -DBUILD_STATIC_LIBS=OFF &&
+cmake --build build/lwpr -j &&
+cmake --install build/lwpr &&
+python -c 'import pylwpr; print(\"pylwpr OK\", pylwpr.LWPR(2, 1))' )
+"""
+test = { cmd = "pytest -q tests", depends-on = ["build-lwpr"] }
+# One cell of the benchmark, two methods (~10 s): check that everything runs.
+smoke = "python -m neuromod_pc.experiments.offline --conditions F1 --noise 0.5 --seeds 1000 --methods fp_high nm --jobs 1"
+
+# --- regenerate the paper's results (each step resumes; `--jobs N` sets the number of processes) ----------------
+# 1. benchmark: 6 conditions x 4 noise levels x 5 seeds x 15 methods = 1800 runs, ~13 CPU-hours
+offline = { cmd = "python -m neuromod_pc.experiments.offline", depends-on = ["build-lwpr"] }
+# 2. parameter sweeps of the neuromodulator: 1530 runs, ~3 CPU-hours
+sweeps = "python -m neuromod_pc.experiments.sweeps"
+# 3. every figure and table, into results/paper/
+figures = """
+python -m neuromod_pc.analysis.paper &&
+python -m neuromod_pc.analysis.sweeps
+"""
+# all of the above, in order
+reproduce = { depends-on = ["offline", "sweeps", "figures"] }

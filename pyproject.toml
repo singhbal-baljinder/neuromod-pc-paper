@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "neuromod-pc"
+version = "0.1.0"
+description = "Neuro-modulated predictive coding neural networks for online robot learning under uncertainty"
+requires-python = ">=3.11"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/neuromod_pc"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
