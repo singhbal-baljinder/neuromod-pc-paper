@@ -96,14 +96,15 @@ def main(argv=None) -> int:
     parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2),
                         help="parallel processes, each single-threaded (default: half the logical CPUs)")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--offline", type=Path, default=OFFLINE, help="where the FP-high reference runs are kept")
     args = parser.parse_args(argv)
 
     jobs = [(run_one, (s, c, cond, z, seed, args.out)) for s in args.sweeps for c in configurations(s)
             for cond in CONDITIONS for z in NOISE_LEVELS for seed in SEEDS
             if args.force or not path(s, c, cond, z, seed, args.out).exists()]
     # the FP-high reference of every cell (shared with the offline benchmark)
-    jobs += [(run_and_save, ("fp_high", cond, z, seed, OFFLINE)) for cond in CONDITIONS for z in NOISE_LEVELS
-             for seed in SEEDS if not path_for("fp_high", cond, z, seed, OFFLINE).exists()]
+    jobs += [(run_and_save, ("fp_high", cond, z, seed, args.offline)) for cond in CONDITIONS for z in NOISE_LEVELS
+             for seed in SEEDS if not path_for("fp_high", cond, z, seed, args.offline).exists()]
     print(f"{len(jobs)} runs to go on {args.jobs} process(es)")
     progress = tqdm(total=len(jobs), desc="sweep runs", dynamic_ncols=True)
     if args.jobs <= 1:

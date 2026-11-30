@@ -37,9 +37,9 @@ RNN_ALGORITHMS = {"rtrl": "RTRL", "kf_rtrl": "KF-RTRL", "reverse_kf_rtrl": "Rev-
 
 # Every method of the paper. `nm` is the proposed method (G2 with the parameters of Table 2, pi_0 = 100).
 METHODS: dict[str, Method] = {m.key: m for m in [
-    Method("fp_low", r"PC-RNN-I-FP ($\pi_y=0.1$)", "pc", {"precision_y": 0.1}),
-    Method("fp_high", r"PC-RNN-I-FP ($\pi_y=100$)", "pc", {"precision_y": 100.0}),
-    Method("nm", r"PC-RNN-I-AP ($\pi^{0}_y=100$)", "pc", {"precision_y": 100.0, "nm": True}),
+    Method("fp_low", r"PC-FP ($\pi_y=0.1$)", "pc", {"precision_y": 0.1}),
+    Method("fp_high", r"PC-FP ($\pi_y=100$)", "pc", {"precision_y": 100.0}),
+    Method("nm", r"PC-AP", "pc", {"precision_y": 100.0, "nm": True}),
     *[Method(f"rnn_{alg}", label, "rnn", {"algorithm": alg}) for alg, label in RNN_ALGORITHMS.items()],
     Method("lwpr", "LWPR", "nonparametric", {}),
     Method("lgp", "LGP", "nonparametric", {}),

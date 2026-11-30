@@ -44,14 +44,21 @@ FAULT_TIME_S = 86.0
 FORCE_SPAN_S = (90.0, 117.5)
 
 # Exponential smoothing of the per-step RMSE in the temporal figures: s_k = a o_k + (1 - a) s_{k-1}.
-TEMPORAL_SMOOTHING = 0.02
+TEMPORAL_SMOOTHING = 0.01
+
+
+# Every figure is drawn at the width it is printed (cas-dc: text width 494.5 pt, column width 238.3 pt), so the font
+# sizes below are the printed sizes. DejaVu Sans with STIX math, as in the manuscript's TikZ figures.
+TEXT_W, COL_W = 494.5 / 72.27, 238.3 / 72.27  # inches
+LETTER, TITLE, LABEL, TICK, LEGEND, NOTE = 10, 9, 8, 7, 7, 6  # pt: panel letter, panel title, axis label, ...
 
 
 def setup() -> None:
     mpl.use("Agg")
     mpl.rcParams.update({
-        "text.usetex": False, "mathtext.default": "regular", "font.size": 9, "axes.labelsize": 9, "axes.titlesize": 10,
-        "legend.fontsize": 7, "xtick.labelsize": 8, "ytick.labelsize": 8, "lines.linewidth": 1.2,
+        "text.usetex": False, "font.family": "DejaVu Sans", "mathtext.fontset": "stix", "mathtext.default": "normal",
+        "font.size": LABEL, "axes.labelsize": LABEL, "axes.titlesize": TITLE, "legend.fontsize": LEGEND,
+        "xtick.labelsize": TICK, "ytick.labelsize": TICK, "lines.linewidth": 1.2,
         "figure.dpi": 300, "savefig.format": "pdf", "legend.frameon": False, "savefig.transparent": False,
         "axes.linewidth": 0.6, "xtick.major.width": 0.6, "ytick.major.width": 0.6, "pdf.fonttype": 42,
         "ps.fonttype": 42,

@@ -24,7 +24,7 @@ def plain(text: str) -> str:
 
 
 def _table(caption: str, label: str, columns: str, head: list[str], rows: list[str]) -> str:
-    return "\n".join([HEADER, r"\begin{table}[t]", r"\centering", rf"\caption{{{caption}}}", rf"\label{{{label}}}",
+    return "\n".join([HEADER, r"\begin{table}[pos=!t]", r"\centering", rf"\caption{{{caption}}}", rf"\label{{{label}}}",
                       r"\footnotesize", r"\setlength{\tabcolsep}{4pt}", rf"\begin{{tabular}}{{{columns}}}",
                       r"\toprule", *head, r"\midrule", *rows, r"\bottomrule", r"\end{tabular}", r"\end{table}"]) + "\n"
 
@@ -40,8 +40,8 @@ def pairwise(res: Results, methods: list[str], reference: str = style.REFERENCE)
                rf"\textit{{$\Delta$}}: median per-condition RMSE difference (row method) $-$ ({ref}) in mm. "
                rf"\textit{{$p$}}: Wilcoxon signed-rank $p$-value, Holm-corrected across the {len(comps)} pairwise "
                rf"comparisons. \textit{{$r$}}: rank-biserial effect size, from $-1$ ({ref} loses on every condition) "
-               rf"to $+1$ ({ref} wins on every condition). {ref} is significantly better ($p<0.05$) than {n_sig} of "
-               rf"{len(comps)} alternatives.")
+               rf"to $+1$ ({ref} wins on every condition). {ref} is significantly better ($p<0.05$) than "
+               + (f"all {len(comps)} alternatives." if n_sig == len(comps) else f"{n_sig} of {len(comps)} alternatives."))
     rows = [f"{style.label(c.method)} & {c.median_diff:+.2f} & {fmt_p(c.p_adj)} & {c.r:+.2f} \\\\" for c in comps]
     tex = _table(caption, "tab:pairwise_stats", "lrrr", [r"Method & $\Delta$ [mm] & $p$ & $r$ \\"], rows)
 
@@ -61,10 +61,10 @@ def regime_split(res: Results, pc_methods: list[str], reference: str = style.REF
     out = stats.regime_split(res.runs, reference, others)
     seed = stats.regime_split(res.runs, reference, others, per_seed=True)
     ref = style.label(reference)
-    caption = (rf"Each row compares one PC variant against {ref} on the {out['_n']} cells with intermittent noise "
+    caption = (rf"Each row compares one PC variant against {ref} on the {out['_n']} conditions with intermittent noise "
                rf"injection. The trajectory is split into clean periods and noisy periods, and the comparison is "
-               rf"repeated within each phase. \textit{{$\Delta$}}: median per-cell RMSE difference (row variant) "
-               rf"$-$ ({ref}) in mm. \textit{{$p$}}: Wilcoxon signed-rank, Holm-corrected within each phase.")
+               rf"repeated within each phase. \textit{{$\Delta$}}: median per-condition RMSE difference (row variant) "
+               rf"$-$ ({ref}) in mm. \textit{{$p$}}: Wilcoxon signed-rank $p$-value, Holm-corrected within each phase.")
     head = [r" & \multicolumn{2}{c}{Clean periods} & \multicolumn{2}{c}{Noisy periods} \\",
             r"\cmidrule(lr){2-3} \cmidrule(lr){4-5}", r"Method & $\Delta$ [mm] & $p$ & $\Delta$ [mm] & $p$ \\"]
     rows = [f"{style.label(m)} & {out[m]['clean'].median_diff:+.2f} & {fmt_p(out[m]['clean'].p_adj)} & "
@@ -81,6 +81,26 @@ def regime_split(res: Results, pc_methods: list[str], reference: str = style.REF
     return tex, "\n".join(log) + "\n"
 
 
+def machine() -> str:
+    """CPU and RAM of this machine, for the execution-time table (the runs record no hardware; generate the table on
+    the machine that ran them)."""
+    import os, platform, re
+    cpu, cores, threads, ram_gb = platform.processor() or "unknown CPU", None, os.cpu_count(), None
+    try:
+        info = open("/proc/cpuinfo").read()
+        cpu = re.search(r"model name\s*:\s*(.+)", info).group(1)
+        cores = int(re.search(r"cpu cores\s*:\s*(\d+)", info).group(1))
+        kb = int(re.search(r"MemTotal:\s*(\d+)", open("/proc/meminfo").read()).group(1))
+        ram_gb = min((4, 8, 16, 32, 64, 128, 256), key=lambda g: abs(g - kb / 1024 ** 2))  # installed size
+    except (OSError, AttributeError):
+        pass
+    cpu = re.sub(r"\((R|TM)\)|\d+(st|nd|rd|th) Gen |CPU ", "", cpu).replace("  ", " ").strip()
+    parts = [cpu + (f" ({cores} cores, {threads} threads)" if cores else "")]
+    if ram_gb:
+        parts.append(f"{ram_gb}\\,GB RAM")
+    return ", ".join(parts)
+
+
 def exec_times(res: Results, methods: list[str]) -> tuple[str, str]:
     """Table `tab:exec_times`: per-step time (predict + update), pooled over every run of every cell."""
     budget = 1000.0 / RATE_HZ
@@ -95,11 +115,11 @@ def exec_times(res: Results, methods: list[str]) -> tuple[str, str]:
         return "100.00" if p >= 1.0 else f"{int(p * 1e4) / 100:.2f}"
 
     n_cells = len(res.cells)
-    caption = (rf"Per-step execution time of each method, pooled across all {n_cells} cells. \textit{{Mean}}: average "
+    caption = (rf"Per-step execution time of each method, pooled across all {n_cells} conditions. \textit{{Mean}}: average "
                rf"per-step time in milliseconds. \textit{{p99}}: 99th-percentile per-step time. \textit{{RT}}: "
                rf"percentage of steps completing within the {budget:.0f}\,ms budget of the {RATE_HZ:.0f}\,Hz control "
-               rf"loop. All methods complete at least {pct(min(r['rt'] for r in rows))}\% of steps within the "
-               rf"budget.")
+               rf"loop. Measured on an {machine()}, during the benchmark runs, with several runs executing in "
+               rf"parallel on one thread each.")
     body = [f"{style.label(r['method'])} & {r['mean']:.2f} & {r['p99']:.2f} & {pct(r['rt'])}\\% \\\\" for r in rows]
     tex = _table(caption, "tab:exec_times", "lrrr", [r"Method & Mean [ms] & p99 [ms] & RT \\"], body)
     log = [f"  {plain(style.label(r['method'])):<34} mean {r['mean']:7.3f} ms  p99 {r['p99']:7.3f}  "
@@ -109,14 +129,14 @@ def exec_times(res: Results, methods: list[str]) -> tuple[str, str]:
 
 def init_protocol() -> str:
     """Table `tab:init_protocol`, written from the code's own settings so it cannot drift from them."""
-    from neuromod_pc.learners import HIDDEN_SIZE
+    from neuromod_pc.learners import HIDDEN_SIZE, METHODS
 
     p = NMParams()
     lines = [
-        HEADER, r"\begin{table}[t]", r"\centering",
-        r"\caption{Shared initialization across compared methods. The seed is re-set before each method is "
-        r"constructed, so all RNN-based learners (including PC-RNN-AP) draw the same $W_{in},W_{r},W_{out},x_0$ in "
-        r"every cell.}",
+        HEADER, r"\begin{table}[pos=!t]", r"\centering",
+        r"\caption{Shared initialization across compared methods. The seed is reset before each method is "
+        r"constructed, so all RNN-based learners (including PC-AP) draw the same $W_{in},W_{r},W_{out},x_0$ in "
+        r"every condition.}",
         r"\label{tab:init_protocol}", r"\small", r"\setlength{\tabcolsep}{4pt}",
         r"\begin{tabularx}{\columnwidth}{@{}l X@{}}", r"\toprule", r"\textbf{Setting} & \textbf{Value} \\", r"\midrule",
         r"\multicolumn{2}{l}{\textit{RNN backbone (all RNN-based methods)}}\\",
@@ -134,7 +154,8 @@ def init_protocol() -> str:
         rf"Base step-size $\eta_0$      & $10^{{{int(np.log10(p.eta_0))}}}$ \\",
         r"$\Pi_x$ init                 & $1$ \\",
         r"$\Pi_y$ (FP-low / FP-high)   & $0.1$ /\, $100$ \\",
-        rf"$\Pi_y$ range (AP)           & $[{p.pi_min:g},\,{p.pi_max:g}]$, log-precision param. \\", r"\midrule",
+        rf"$\Pi_y$ init / range (AP)    & ${METHODS['nm'].options['precision_y']:g}$ /\, $[{p.pi_min:g},\,{p.pi_max:g}]$, "
+        r"log-precision param. \\", r"\midrule",
         r"\multicolumn{2}{l}{\textit{Non-parametric baselines}}\\",
         r"LWPR                         & $D_0{=}40\mathbf{I}$,\; $\alpha_0{=}250$,\; meta on \\",
         r"LoG-GP / LGP                 & 100 local models, 100 pts/model \\",

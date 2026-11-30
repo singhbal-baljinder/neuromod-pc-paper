@@ -55,7 +55,7 @@ def main(argv=None) -> int:
     print(f"{len(res.runs)} runs ({res.sample_size()})")
 
     def save_fig(fig, name):
-        fig.savefig(fig_dir / f"{name}.pdf", bbox_inches="tight")
+        fig.savefig(fig_dir / f"{name}.pdf", bbox_inches="tight", pad_inches=0.02)
         plt.close(fig)
         print(f"  figures/{name}.pdf")
 
@@ -73,12 +73,8 @@ def main(argv=None) -> int:
     print(f"    best baselines (lowest mean RMSE over cells): {best}")
     noise = args.temporal_noise
     print(f"    temporal figures: seed {args.anchor_seed}")
-    save_fig(figures.temporal(res, args.fault_cell, noise, args.anchor_seed,
-                              f"{args.fault_cell}-N$_{{{noise}}}$: Sensor Fault and Noise"),
-             f"fig_temporal_compact_fault{suffix}")
-    save_fig(figures.temporal(res, args.force_cell, noise, args.anchor_seed,
-                              f"{args.force_cell}-N$_{{{noise}}}$: External Force and Noise"),
-             f"fig_temporal_compact_force{suffix}")
+    save_fig(figures.temporal(res, args.fault_cell, noise, args.anchor_seed), f"fig_temporal_compact_fault{suffix}")
+    save_fig(figures.temporal(res, args.force_cell, noise, args.anchor_seed), f"fig_temporal_compact_force{suffix}")
     save_fig(figures.precision_dynamics(), "precision_dynamics")
 
     save_table(tables.pairwise(res, methods), f"pairwise_stats{suffix}")

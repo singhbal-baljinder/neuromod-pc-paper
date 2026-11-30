@@ -5,3 +5,5 @@ __pycache__/
 build/
 # Everything under results/ is regenerated (`pixi run reproduce`); figures and tables land in results/paper/.
 results/
+results_variance/
+results_std/

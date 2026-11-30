@@ -1,6 +1,6 @@
 [workspace]
 name = "neuromod-pc-paper"
-description = "Neuro-modulated predictive coding neural networks for online robot learning under uncertainty: code and data to regenerate the paper's results."
+description = "Neuromodulated predictive coding neural networks for online robot learning under uncertainty: code and data to regenerate the paper's results."
 channels = ["conda-forge"]
 platforms = ["linux-64"]
 

@@ -6,20 +6,23 @@ The code is the implementation that produced the paper's results (`tests/test_le
 ## Error signals of the neuromodulator (G2)
 
 - **Error magnitude.** G2 is driven by the scalar e_k = ||y_obs,k - ŷ_k||_2, the Euclidean norm of G1's prediction
-  error on the observation G1 receives (the noisy one when noise is injected). Paper, Eq. `detection_vars`.
-- **Volatility.** σ_rms is the rolling standard deviation of e over the last T samples (the square root of the
-  variance in Eq. `detection_vars`). `neuromodulator.py`, `_pin_states`.
-- **Meta-volatility.** σ̇_rms = (σ_k - σ_{k-2}) / dt: the previous value is stored before it is overwritten, so
-  the difference spans two steps. `neuromodulator.py`, `_pin_states`.
+  error on the observation G1 receives (the noisy one when noise is injected), as in Eq. `detection_vars`. The
+  evaluation RMSE is a different quantity: the root mean square over the outputs, against the clean observation.
+- **Volatility.** σ_e is the rolling standard deviation of e over the last T samples, as in Eq. `detection_vars`.
+  `neuromodulator.py`, `_pin_states`.
+- **Meta-volatility.** σ̇_e = (σ_k - σ_{k-1}) / dt, as in Eq. `detection_vars`. `neuromodulator.py`, `_pin_states`.
+- *Result folders.* `results_std/` holds the results of the code as described here. `results/` was produced by the
+  earlier version (σ̇_e differenced over two steps, input through the nonlinearity); `results_variance/` by a
+  variant with σ_e the rolling variance, which leaves the gate parameters of Table 2 at the wrong scale.
 - **Start-up.** G2 starts at k = T + 1 with its window of the last T errors initialised to zeros, so during its
-  first T steps σ_rms is computed over a partly zero-padded window. Before that, G1 runs at its initial precision.
+  first T steps σ_e is computed over a partly zero-padded window. Before that, G1 runs at its initial precision.
   `learners/pc.py`, `neuromodulator.py`.
 - **Precision bounds.** The log-precision is clipped to [ln 0.1, ln 100] after every step.
 
 ## The PC-RNN (G1)
 
-- The input enters through the nonlinearity, x̂ = W_r f(x) + W_in f(u) + b, with f the sigmoid, while the W_in
-  update uses u. `pc_rnn.py`, `_predict` and `_learn_params`.
+- The input enters linearly, x̂ = W_r f(x) + W_in u + b, as in Eq. `gen_model_discrete`; f is the sigmoid.
+  `pc_rnn.py`, `_predict`.
 - Inference and learning use the same step size η = 10^-3; Π_x = 1.
 
 ## Data and noise
@@ -39,7 +42,7 @@ The code is the implementation that produced the paper's results (`tests/test_le
 ## Figures and statistics
 
 - The temporal figures (Figs. 8, 9) show seed 1000 and smooth the per-step RMSE with s_k = a o_k + (1 - a) s_{k-1},
-  a = 0.02. No other figure smooths. `analysis/style.py`, `TEMPORAL_SMOOTHING`.
+  a = 0.01, as stated in the paper's Results section. No other figure smooths. `analysis/style.py`, `TEMPORAL_SMOOTHING`.
 - The best non-parametric and the best RNN baseline shown in Figs. 7-9 are those with the lowest RMSE averaged over
   all cells.
 - Pairwise and regime-split tests (Tables 4, 5) pair by cell (24 cells; 18 noisy cells for the regime split), each

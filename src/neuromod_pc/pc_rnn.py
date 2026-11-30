@@ -2,7 +2,7 @@
 
 Generative model, one step (paper Eq. 2):
 
-    x_hat_k = W_r f(x_{k-1}) + W_in f(u_{k-1}) + b      + omega_x,   omega_x ~ N(0, Pi_x^-1)
+    x_hat_k = W_r f(x_{k-1}) + W_in u_{k-1}    + b      + omega_x,   omega_x ~ N(0, Pi_x^-1)
     y_hat_k = W_out f(x_{k-1})            + b_out        + omega_y,   omega_y ~ N(0, Pi_y^-1)
 
 Free energy (paper Eq. 3), with diagonal precisions:
@@ -18,8 +18,8 @@ neuromodulator G2 (``pc.precision_y = nm.precision()``), or held fixed for the P
 
 Faithfulness to the code that produced the paper (``predictive_dyn_models.my_predictive_model.MyTemporalPC``):
 every operation that changes a number is kept, in the same order and on the same dtypes, so the port reproduces
-the original trajectories (tests/test_legacy_equivalence.py). One modelling detail differs from the paper's notation and is kept as run: the input enters through the
-nonlinearity, W_in f(u), while the W_in gradient uses u (docs/implementation_notes.md).
+the original trajectories, with one exception: the input enters linearly, W_in u, as in the paper's Eq. 2 (the
+original passed it through the nonlinearity, W_in f(u), while its W_in gradient used u).
 """
 
 from __future__ import annotations
@@ -81,7 +81,7 @@ class PCRNN(nn.Module):
     def _predict(self, u: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """(y_hat, x_hat) from the current posterior state and the input u of shape (1, 1, input_size)."""
         y_hat = self.Wout(self.f(self.x))
-        x_hat = self.Wr(self.f(self.x)) + self.Win(self.f(u[:, 0, :]))
+        x_hat = self.Wr(self.f(self.x)) + self.Win(u[:, 0, :])
         return y_hat, x_hat
 
     @torch.no_grad()

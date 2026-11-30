@@ -1,11 +1,11 @@
-"""The neuromodulatory subsystem G2 (paper, Sections "Neuro-modulatory system generative model" and
-"Neuro-modulation inference").
+"""The neuromodulatory subsystem G2 (paper, Sections "Neuromodulatory system generative model" and
+"Neuromodulation inference").
 
 G2 observes only G1's prediction error eps_y and holds a belief pi about its precision. Per step:
 
 1. Pinned states (infinite-precision channels, paper Eqs. 9-10). From the scalar error magnitude e_k:
        sigma_k  = standard deviation of the last T values of e            (volatility)
-       sdot_k   = (sigma_k - sigma_{k-2}) / dt                            (meta-volatility; see note)
+       sdot_k   = (sigma_k - sigma_{k-1}) / dt                            (meta-volatility)
        Delta_k  = sdot_k - alpha * sigma_k
        n_NA     = K_NA_max  * s( beta * Delta_k) + K_NA_min
        n_ACh    = (K_ACh_max * s(-beta * Delta_k) + K_ACh_min) * sigma_k
@@ -13,11 +13,8 @@ G2 observes only G1's prediction error eps_y and holds a belief pi about its pre
        l <- clip( l - eta_0 * n_NA * 1/2 (n_ACh * exp(l) * eps_y^2 - 1),  [ln pi_L, ln pi_H] )
    whose fixed point is pi* = 1 / (n_ACh eps_y^2): ACh sets the level, NA the speed.
 
-The parameters of Table 2 are fixed. The operations are those of the code that produced the paper, in the same
-order. Three details are described in docs/implementation_notes.md:
-- sigma is the rolling standard deviation of e (the manuscript writes the variance);
-- the caller passes e = ||eps_y||_2 (the manuscript writes the mean squared error);
-- sdot differences sigma against its value two steps back, not one.
+The parameters of Table 2 are fixed. sigma is the rolling standard deviation of e and sdot its one-step difference,
+as in the paper's Eq. 10, where e = ||eps_y||_2 is the Euclidean norm of G1's prediction error.
 """
 
 from __future__ import annotations
@@ -71,7 +68,6 @@ class Neuromodulator:
         self.log_pi = torch.full((1, output_size), float(math.log(float(pi_init))))
         self._e_buffer = torch.zeros(int(params.T))
         self.sigma = torch.tensor(0.0)
-        self._sigma_prev = torch.tensor(0.0)  # sigma one step back, so sdot spans two steps (as run)
         self.sigma_dot = torch.tensor(0.0)
         self.n_ACh = torch.tensor(0.0)
         self.n_NA = torch.tensor(1.0)
@@ -83,10 +79,10 @@ class Neuromodulator:
         """pi as a (1, output_size) float32 tensor, to write into G1."""
         return torch.exp(self.log_pi).detach().clone()
 
-    def update(self, eps_y, e_rms: float) -> dict:
-        """One G2 step on G1's prediction error eps_y (shape (output_size,)) with magnitude e_rms."""
+    def update(self, eps_y, e: float) -> dict:
+        """One G2 step on G1's prediction error eps_y (shape (output_size,)) with magnitude e = ||eps_y||_2 (paper Eq. 10)."""
         eps_y = torch.as_tensor(eps_y).float().reshape(1, self.output_size)
-        self._pin_states(torch.tensor(float(e_rms)))
+        self._pin_states(torch.tensor(float(e)))
         self._infer(eps_y)
         return {"F": float(self.free_energy(eps_y)), "n_ACh": float(self.n_ACh), "n_NA": float(self.n_NA),
                 "sigma": float(self.sigma), "sigma_dot": float(self.sigma_dot)}
@@ -103,9 +99,8 @@ class Neuromodulator:
         self._e_buffer = torch.roll(self._e_buffer, 1)
         self._e_buffer[0] = e
         mean = self._e_buffer.mean()
-        sigma_new = torch.sqrt(torch.clamp(((self._e_buffer - mean) ** 2).mean(), min=0.0))
-        self.sigma_dot = (sigma_new - self._sigma_prev) / self.dt
-        self._sigma_prev = self.sigma.clone()
+        sigma_new = torch.sqrt(torch.clamp(((self._e_buffer - mean) ** 2).mean(), min=0.0))  # std of the window
+        self.sigma_dot = (sigma_new - self.sigma) / self.dt  # one-step difference (meta-volatility)
         self.sigma = sigma_new
 
         th = self.theta

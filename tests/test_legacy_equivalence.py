@@ -1,4 +1,9 @@
-"""This code reproduces the implementation that produced the paper's results.
+"""The baselines reproduce the implementations that produced the paper's results.
+
+The PC-RNN and the neuromodulator no longer do: they now follow the paper's equations (input W_in u; meta-volatility the
+one-step difference of the volatility), where the original passed the input through the nonlinearity and differenced
+the volatility over two steps. Their trajectories are therefore
+not compared to the reference any more; tests/test_neuromodulator.py checks the equations instead.
 
 tests/legacy/reference.npz holds trajectories recorded from that original implementation: 600 samples of F3 with
 noise 0.5 in samples 200-400, seed 1000, for every method of the paper -- the PC-RNN with fixed precision and
@@ -42,7 +47,7 @@ def test_data_matches(reference, recording):
     np.testing.assert_array_equal(recording.y, reference["y"])
 
 
-PC_CHECKED = ["fp_low", "fp_high", "nm"]
+PC_CHECKED: list[str] = []  # see the module docstring
 
 
 @pytest.mark.parametrize("method", PC_CHECKED + learners.BASELINES)

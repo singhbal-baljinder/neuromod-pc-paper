@@ -57,7 +57,7 @@ def test_paper_outputs(fake_results, tmp_path):
     for name in ("overall_summary", "noise_summary", "fig_temporal_compact_fault", "fig_temporal_compact_force"):
         assert (out / "figures" / f"{name}_multi_final.pdf").stat().st_size > 1000
     pairwise = (out / "tables" / "pairwise_stats_multi_final.tex").read_text()
-    assert "significantly better ($p<0.05$) than 14 of 14 alternatives" in pairwise
+    assert "significantly better ($p<0.05$) than all 14 alternatives." in pairwise
     regime = (out / "tables" / "regime_split_stats_multi_final.tex").read_text()
     fp_high_row = next(line for line in regime.splitlines() if line.startswith(style.label("fp_high")))
     clean_diff, noisy_diff = float(fp_high_row.split("&")[1]), float(fp_high_row.split("&")[3])

@@ -1,4 +1,4 @@
-"""The properties of G2 that the paper states (Section "Neuro-modulation inference", Fig. 2)."""
+"""The properties of G2 that the paper states (Section "Neuromodulation inference", Fig. 2)."""
 
 import numpy as np
 import pytest
@@ -55,3 +55,20 @@ def test_variance_rise_drives_na_up_and_ach_gate_down():
     nm.update(np.array([0.5]), 0.5)  # the error jumps
     assert float(nm.n_NA) > 100 * quiet_na
     assert float(nm.n_ACh) / float(nm.sigma) < 0.1 * quiet_gate
+
+
+def test_volatility_is_std_and_meta_volatility_one_step():
+    """Eq. 10: sigma is the standard deviation of the last T errors, sdot its one-step difference over dt."""
+    from neuromod_pc.neuromodulator import Neuromodulator, NMParams
+    import torch
+    T, dt = 5, 0.025
+    nm = Neuromodulator(output_size=3, pi_init=100.0, dt=dt, params=NMParams(T=T))
+    errors = [0.3, 0.1, 0.7, 0.2, 0.9, 0.4, 0.05]
+    window, prev = [0.0] * T, 0.0
+    for e in errors:
+        nm.update(torch.full((3,), 0.1), e)
+        window = [e] + window[:-1]
+        var = float(torch.tensor(window).std(unbiased=False))
+        assert abs(float(nm.sigma) - var) < 1e-6
+        assert abs(float(nm.sigma_dot) - (var - prev) / dt) < 1e-4
+        prev = var

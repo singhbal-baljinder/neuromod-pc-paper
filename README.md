@@ -1,6 +1,6 @@
 # neuromod-pc-paper
 
-Code and data for *Neuro-modulated Predictive Coding Neural Networks for Online Robot Learning Under Uncertainty*
+Code and data for *Neuromodulated Predictive Coding Neural Networks for Online Robot Learning Under Uncertainty*
 (B. S. Bal, L. Cohen, A. Pitti, M. S. Nazeer, C. Laschi, L. Cañamero).
 
 A predictive-coding recurrent network (G1, PC-RNN-I) learns the forward dynamics of a pneumatic soft arm online,
